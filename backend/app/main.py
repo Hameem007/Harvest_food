@@ -359,8 +359,9 @@ def certs(db:Session=Depends(get_db)): return contents(db,"certification")
 # ---- admin ----
 @app.post("/api/admin/login")
 def admin_login(data:dict=Body(...),db:Session=Depends(get_db)):
-    c=db.scalar(select(m.Customer).where(m.Customer.email==data.get("email")))
-    if not c or c.role!="admin" or not verify_password(data.get("password",""),c.password_hash): raise HTTPException(401,"Invalid admin credentials")
+    email=str(data.get("email") or "").strip().lower()
+    c=db.scalar(select(m.Customer).where(func.lower(m.Customer.email)==email))
+    if not c or c.role!="admin" or not verify_password(str(data.get("password") or "").strip(),c.password_hash): raise HTTPException(401,"Invalid admin credentials")
     return {"token":create_token(c),"customer":customer_out(c)}
 @app.get("/api/admin/stats")
 def stats(request:Request,db:Session=Depends(get_db)):
