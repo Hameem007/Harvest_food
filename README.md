@@ -2,7 +2,7 @@
 
 A complete e-commerce store for natural pantry food in Bangladesh: ghee and oils, raw honey, khejurer gur, dates, spices, pickles, nuts, whole grains and dry fish. Customers browse collections, pick sizes, apply coupons, unlock free gifts and check out as a guest with Cash on Delivery or bKash. Shop owners run everything from a built-in admin panel.
 
-**Live demo:** _coming soon_
+**Live demo:** https://harvest-food.onrender.com  (free hosting — the first visit after a quiet spell can take ~1 minute to wake up)
 
 ### What customers get
 - Home page with hero banners, category tabs, mega deals, brand spotlight and reviews
