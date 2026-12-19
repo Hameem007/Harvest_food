@@ -34,11 +34,11 @@ function SearchBox() {
   const go = (term = q) => { if (term.trim()) { setOpen(false); router.push(`/search?q=${encodeURIComponent(term.trim())}`); } };
   return (
     <div ref={box} className="relative flex-1 min-w-0">
-      <div className="flex items-center bg-[#EFF7F0] border border-[#C9DCCB] focus-within:border-bright rounded-lg h-11 pl-3.5 pr-2 gap-2.5">
-        <button onClick={() => go()} aria-label="Search" className="text-cta shrink-0"><Icon d={I.search} size={19} /></button>
+      <div className="flex items-center bg-[#EBF2E6] border border-[#C5D6BF] focus-within:border-cta rounded-md h-[50px] pl-4 pr-2 gap-3">
+        <button onClick={() => go()} aria-label="Search" className="text-gray-500 shrink-0"><Icon d={I.search} size={21} /></button>
         <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-          onKeyDown={(e) => e.key === "Enter" && go()} placeholder="Search for ghee, honey, spices, gur…"
-          className="flex-1 min-w-0 outline-none text-sm bg-transparent placeholder:text-gray-400" aria-label="Search products" />
+          onKeyDown={(e) => e.key === "Enter" && go()} placeholder="Search"
+          className="flex-1 min-w-0 outline-none text-[16px] bg-transparent placeholder:text-gray-500" aria-label="Search products" />
         {q && <button onClick={() => setQ("")} aria-label="Clear" className="text-gray-400 shrink-0"><Icon d={I.x} size={15} /></button>}
       </div>
       {open && q.trim().length >= 2 && (
@@ -99,24 +99,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
 
       <header className="bg-white">
-        <div className="wrap py-2 flex items-center gap-4 md:gap-7">
+        <div className="wrap py-2.5 flex items-center gap-4 md:gap-8">
           <button className="md:hidden text-forest" aria-label="Menu" onClick={() => setDrawer(true)}><Icon d={I.menu} /></button>
           <Logo className="w-[76px] h-[65px] md:w-[92px] md:h-[78px]" />
-          <div className="hidden md:flex flex-1 max-w-[660px]"><SearchBox /></div>
-          <div className="flex items-center gap-2 md:gap-3 ml-auto">
-            <Link href="/pages/track-your-shipment" className="hidden xl:inline-flex h-11 px-5 items-center gap-2 rounded-full border-[1.5px] border-cta text-cta text-sm font-semibold hover:bg-mint">
-              <Icon d={I.truck} size={17} /> Track Parcel</Link>
-            <a href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="hidden sm:grid w-10 h-10 rounded-full bg-[#25D366] text-white place-items-center hover:scale-105 transition"><Icon d={I.chat} size={18} /></a>
+          <div className="hidden md:flex flex-1 justify-center"><div className="w-full max-w-[750px] flex"><SearchBox /></div></div>
+          <div className="flex items-center gap-2 md:gap-4 ml-auto md:ml-0">
+            <Link href="/pages/track-your-shipment" className="hidden xl:inline-flex h-12 px-[18px] items-center gap-2 rounded-lg border-2 border-forest text-forest text-[16px] font-bold hover:bg-mint">
+              <Icon d={I.pin} size={19} fill /> Track Parcel</Link>
+            <a href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="hidden sm:grid w-[46px] h-[46px] rounded-full bg-[#25D366] text-white place-items-center hover:scale-105 transition"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.6-.3z"/></svg></a>
             <button onClick={() => s.setWishOpen(true)} aria-label="Wishlist" className="relative w-10 h-10 grid place-items-center text-gray-800 hover:text-danger">
-              <Icon d={I.heart} size={22} />{s.wishlist.length > 0 && <b className="absolute -top-0.5 -right-0.5 bg-danger text-white text-[10px] w-5 h-5 rounded-full grid place-items-center">{s.wishlist.length}</b>}
+              <Icon d={I.heart} size={26} /><b className="absolute top-0 -right-0.5 bg-[#C0392B] text-white text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full grid place-items-center ring-2 ring-white">{s.wishlist.length}</b>
             </button>
             <button onClick={() => s.setCartOpen(true)} aria-label="Cart" className="relative w-10 h-10 grid place-items-center text-gray-800 hover:text-cta">
-              <Icon d={I.cart} size={22} />
-              {s.count > 0 && <b className="absolute -top-0.5 -right-0.5 bg-save text-white text-[10px] w-5 h-5 rounded-full grid place-items-center">{s.count}</b>}
+              <Icon d={I.cart} size={26} />
+              <b className="absolute top-0 -right-0.5 bg-[#C0392B] text-white text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full grid place-items-center ring-2 ring-white">{s.count}</b>
             </button>
             {s.user
-              ? <Link href="/account" aria-label="Account" className="w-10 h-10 rounded-full bg-forest text-sun grid place-items-center font-bold text-sm">{(s.user.name || "H")[0]}</Link>
-              : <button onClick={() => s.setAuthOpen(true)} aria-label="Log in" className="w-10 h-10 rounded-full bg-forest text-white grid place-items-center hover:bg-cta"><Icon d={I.user} size={19} /></button>}
+              ? <Link href="/account" aria-label="Account" className="w-[46px] h-[46px] rounded-full bg-forest text-sun grid place-items-center font-bold">{(s.user.name || "H")[0]}</Link>
+              : <button onClick={() => s.setAuthOpen(true)} aria-label="Log in" className="w-[46px] h-[46px] rounded-full bg-forest text-white grid place-items-center hover:bg-cta"><Icon d={I.user} size={22} /></button>}
           </div>
         </div>
         <div className="md:hidden px-4 pb-3"><SearchBox /></div>
