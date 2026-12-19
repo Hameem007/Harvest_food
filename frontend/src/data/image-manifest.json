@@ -1,0 +1,17 @@
+{
+  "note": "Every image slot is replaceable. Set product.image / banner / hero image in admin to your own photo URL; generated SVG PackArt is used until then. No third-party photos, logo or banners are bundled.",
+  "slots": [
+    {"slot":"logo","size":"220x64","format":"SVG/PNG transparent","where":"Header, footer, OTP modal"},
+    {"slot":"hero","size":"1600x640","format":"JPG/WebP","where":"Homepage carousel, 4 slides"},
+    {"slot":"product","size":"1000x1000","format":"JPG/WebP square packshot","where":"Cards, gallery (3 per product), autocomplete, cart"},
+    {"slot":"category-circle","size":"400x400","format":"JPG/WebP","where":"Popular categories, collections browse row"},
+    {"slot":"category-banner","size":"1600x420","format":"JPG/WebP","where":"Category panel, collection page"},
+    {"slot":"brand","size":"600x400","format":"PNG/JPG","where":"Brands row, brand spotlight"},
+    {"slot":"story","size":"800x1000","format":"JPG portrait","where":"From field to your table, 5 cards"},
+    {"slot":"certification-seal","size":"300x300","format":"PNG transparent","where":"Certifications strip"},
+    {"slot":"flagship","size":"1200x800","format":"JPG","where":"Flagship section, about, contact"},
+    {"slot":"blog-hero","size":"1400x800","format":"JPG","where":"Blog list and article"},
+    {"slot":"popup","size":"700x700","format":"JPG/PNG","where":"Lead popup"},
+    {"slot":"lab-report","size":"A4","format":"PDF","where":"Lab test report cards"}
+  ]
+}
