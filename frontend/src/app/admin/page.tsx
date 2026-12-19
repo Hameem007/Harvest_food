@@ -17,7 +17,7 @@ export default function AdminLogin() {
           const r = await fetch(`${API}/admin/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
           const d = await r.json().catch(() => ({}));
           if (!r.ok || !d.token) throw new Error(typeof d.detail === "string" ? d.detail : "Those credentials did not match.");
-          localStorage.setItem("harvest_admin_token", d.token); router.push("/admin/dashboard");
+          localStorage.setItem("harvest_admin_token", d.token); localStorage.setItem("harvest_admin_role", d.customer?.role || "admin"); router.push("/admin/dashboard");
         } catch (x: any) { setErr(x.message === "Failed to fetch" ? "Backend unreachable — start it on :8001 first." : x.message); }
         setBusy(false);
       }}>
@@ -30,7 +30,7 @@ export default function AdminLogin() {
           <input required type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} className="input mt-1.5 !py-3" autoComplete="current-password" /></label>
         {err && <p className="text-danger text-sm font-semibold mt-4">{err}</p>}
         <button disabled={busy} className="btn w-full bg-forest text-white py-4 mt-6 !rounded-xl">{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="text-[11px] text-gray-400 mt-4 text-center">Owner access only. Sign-in details are in the project README.</p>
+        <p className="text-[12px] text-gray-500 mt-5 text-center bg-cream rounded-xl p-3">Just looking? Use the read-only demo login<br /><b className="text-forest">demo@harvestfood.demo</b> · <b className="text-forest">demo1234</b></p>
       </form>
     </div>
   );

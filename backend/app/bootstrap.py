@@ -14,6 +14,22 @@ def main():
     else:
         print("bootstrap: database already has data, skipping seed")
     sync_admin()
+    sync_viewer()
+
+def sync_viewer():
+    import os
+    from .security import hash_password
+    email = os.getenv("VIEWER_EMAIL", "demo@harvestfood.demo").strip().lower()
+    password = os.getenv("VIEWER_PASSWORD", "demo1234").strip()
+    with SessionLocal() as db:
+        v = db.scalar(select(m.Customer).where(func.lower(m.Customer.email) == email))
+        if not v:
+            v = m.Customer(name="Demo Viewer"); db.add(v)
+        if v.role == "admin":
+            print("bootstrap: VIEWER_EMAIL belongs to the admin; viewer not created"); return
+        v.email = email; v.role = "viewer"; v.password_hash = hash_password(password)
+        db.commit()
+    print(f"bootstrap: read-only demo login ready for {email}")
 
 def sync_admin():
     """Make the admin account match ADMIN_EMAIL / ADMIN_PASSWORD on every start,

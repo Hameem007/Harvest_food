@@ -20,10 +20,10 @@ export async function adminApi(path: string, opts: RequestInit = {}) {
 }
 
 export function AdminShell({ children, title }: any) {
-  const path = usePathname(); const router = useRouter(); const [ready, setReady] = useState(false);
+  const path = usePathname(); const router = useRouter(); const [ready, setReady] = useState(false); const [viewer, setViewer] = useState(false);
   useEffect(() => {
     document.title = `${title} · Admin – Harvest`;
-    if (!localStorage.getItem("harvest_admin_token")) router.replace("/admin"); else setReady(true);
+    if (!localStorage.getItem("harvest_admin_token")) router.replace("/admin"); else { setViewer(localStorage.getItem("harvest_admin_role") === "viewer"); setReady(true); }
   }, [title, router]);
   if (!ready) return <p className="p-16 text-center text-gray-400">Loading admin…</p>;
   const item = (href: string, label: string, d = I.leaf) => (
@@ -42,11 +42,12 @@ export function AdminShell({ children, title }: any) {
         </nav>
         <div className="border-t border-white/10 mt-6 pt-4 space-y-1">
           <Link href="/" className="block px-4 py-2.5 text-sm font-bold text-white/60 hover:text-sun">← View store</Link>
-          <button onClick={() => { localStorage.removeItem("harvest_admin_token"); router.push("/admin"); }}
+          <button onClick={() => { localStorage.removeItem("harvest_admin_token"); localStorage.removeItem("harvest_admin_role"); router.push("/admin"); }}
             className="block w-full text-left px-4 py-2.5 text-sm font-bold text-white/60 hover:text-sun">Log out</button>
         </div>
       </aside>
       <main className="p-5 md:p-9 min-w-0">
+        {viewer && <p className="bg-sun/30 border border-sun text-forest text-sm font-semibold rounded-2xl px-5 py-3.5 mb-6">👀 Read-only demo account — look around freely. Saving, editing and deleting are disabled, and customer contact details are masked.</p>}
         <h1 className="text-3xl font-extrabold text-forest mb-7">{title}</h1>{children}
       </main>
     </div>

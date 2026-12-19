@@ -241,8 +241,22 @@ def current(request,db,required=True,admin=False):
     payload=decode_token(h[7:]) if h.lower().startswith("bearer ") else None
     user=db.get(m.Customer,int(payload["sub"])) if payload else None
     if required and not user: raise HTTPException(401,"Login required")
-    if admin and (not user or user.role!="admin"): raise HTTPException(403,"Admin only")
+    if admin and (not user or user.role not in ("admin","viewer")): raise HTTPException(403,"Admin only")
+    if admin and user.role=="viewer" and request.method!="GET":
+        raise HTTPException(403,"This is a read-only demo account: you can look at everything, but changes are disabled.")
     return user
+def is_viewer(request,db):
+    u=current(request,db,required=False); return bool(u and u.role=="viewer")
+PRIVATE=("mobile","phone","email","address","bkash_trxid","ip")
+def mask(v):
+    if not isinstance(v,str) or not v: return v
+    if "@" in v: n,_,d=v.partition("@"); return n[:1]+"•••@"+d
+    return v[:3]+"•••"+v[-2:] if len(v)>6 else "•••"
+def masked(o):
+    """Hide customer contact details from the public read-only demo account."""
+    if isinstance(o,list): return [masked(x) for x in o]
+    if isinstance(o,dict): return {k:(mask(v) if k in PRIVATE else masked(v)) for k,v in o.items()}
+    return o
 def customer_out(c): return {"id":c.id,"name":c.name,"phone":c.phone,"email":c.email,"role":c.role}
 @app.post("/api/auth/otp/request")
 def otp_request(data:dict=Body(...),db:Session=Depends(get_db)):
@@ -361,7 +375,7 @@ def certs(db:Session=Depends(get_db)): return contents(db,"certification")
 def admin_login(data:dict=Body(...),db:Session=Depends(get_db)):
     email=str(data.get("email") or "").strip().lower()
     c=db.scalar(select(m.Customer).where(func.lower(m.Customer.email)==email))
-    if not c or c.role!="admin" or not verify_password(str(data.get("password") or "").strip(),c.password_hash): raise HTTPException(401,"Invalid admin credentials")
+    if not c or c.role not in ("admin","viewer") or not verify_password(str(data.get("password") or "").strip(),c.password_hash): raise HTTPException(401,"Invalid admin credentials")
     return {"token":create_token(c),"customer":customer_out(c)}
 @app.get("/api/admin/stats")
 def stats(request:Request,db:Session=Depends(get_db)):
@@ -370,7 +384,7 @@ def stats(request:Request,db:Session=Depends(get_db)):
      "revenue":round(sum(o.total for o in orders),2),"customers":db.scalar(select(func.count()).select_from(m.Customer)),
      "reviews":db.scalar(select(func.count()).select_from(m.Review)),"leads":db.scalar(select(func.count()).select_from(m.Lead)),
      "low_stock":sum(1 for p in products(db) if p.stock<10),"out_of_stock":sum(1 for p in products(db) if p.stock<=0),
-     "recent_orders":[order_out(o) for o in orders[-5:][::-1]]}
+     "recent_orders":masked([order_out(o) for o in orders[-5:][::-1]]) if is_viewer(request,db) else [order_out(o) for o in orders[-5:][::-1]]}
 SECTIONS={"products":(m.Product,None),"collections":(m.Collection,None),"brands":(m.Brand,None),"orders":(m.Order,None),
  "coupons":(m.Coupon,None),"reviews":(m.Review,None),"customers":(m.Customer,None),"pages":(m.Content,"page"),
  "blog":(m.Content,"blog"),"jobs":(m.Content,"job"),"hero":(m.Content,"hero"),"stories":(m.Content,"story"),
@@ -412,7 +426,9 @@ def admin_settings_patch(request:Request,data:dict=Body(...),db:Session=Depends(
 def admin_list(section:str,request:Request,db:Session=Depends(get_db)):
     current(request,db,admin=True); model,kind=section_model(section); q=select(model)
     if kind: q=q.where(model.kind==kind)
-    return [generic_out(db,o) for o in db.scalars(q.order_by(model.id.desc() if section in("orders","leads") else model.id))]
+    out=[generic_out(db,o) for o in db.scalars(q.order_by(model.id.desc() if section in("orders","leads") else model.id))]
+    if is_viewer(request,db): out=[x for x in out if x.get("role")!="admin"] if section=="customers" else out; out=masked(out)
+    return out
 def apply_fields(db,obj,data,model):
     cols={c.name for c in model.__table__.columns}-{"id","password_hash"}
     for k,v in data.items():

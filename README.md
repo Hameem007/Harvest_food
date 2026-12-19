@@ -4,6 +4,16 @@ A complete e-commerce store for natural pantry food in Bangladesh: ghee and oils
 
 **Live demo:** https://harvest-food.onrender.com  (free hosting — the first visit after a quiet spell can take ~1 minute to wake up)
 
+**Look inside the admin panel:** https://harvest-food.onrender.com/admin
+
+| Email | Password |
+|---|---|
+| `demo@harvestfood.demo` | `demo1234` |
+
+This is a **read-only demo account**: you can open every admin page — dashboard, products, orders, customers, settings — but saving, editing and deleting are disabled, and customer phone numbers, emails and addresses are masked.
+
+**Try it as a customer:** browse, add to cart and check out with Cash on Delivery. To log in, enter any Bangladeshi mobile number (e.g. `01712345678`); the demo shows the one-time code on screen, so no SMS is needed.
+
 ### What customers get
 - Home page with hero banners, category tabs, mega deals, brand spotlight and reviews
 - Collections with filters (brand, price, stock), sorting and pagination; full-text search with suggestions
@@ -24,11 +34,13 @@ The brand, copy and artwork are original demo content; replace them with your ow
 **Stack: Next.js 15.5 App Router + TypeScript + Tailwind 4 frontend · Python FastAPI + SQLAlchemy 2 backend · SQLite locally / PostgreSQL via `DATABASE_URL` — real deployable code.**
 
 ## Deploy on Render (free)
-The repo includes a Render Blueprint (`render.yaml` + `Dockerfile`): one web service that runs the storefront and API together, plus a free PostgreSQL database.
+The repo includes a Render Blueprint (`render.yaml` + `Dockerfile`): one web service that runs the storefront and API together on a PostgreSQL database.
 
-1. On [Render](https://render.com), choose **New → Blueprint** and pick this repository.
-2. Click **Apply**. The first build takes about 5–10 minutes; the database seeds itself with the demo catalogue on first start only.
-3. Admin login: `admin@harvestfood.demo`, with the password Render generated under the service's **Environment → ADMIN_PASSWORD**.
+1. **Database.** `render.yaml` points at an existing Render Postgres named `natural-bazar-db` (Render allows one free database per workspace), and keeps every store table in its own `harvest` schema so it can share safely. To use your own database instead, change that name, or add a `databases:` block to `render.yaml`.
+2. On [Render](https://render.com), choose **New → Blueprint**, pick this repository and click **Apply**. The first build takes about 5–10 minutes; the database seeds itself with the demo catalogue on first start only.
+3. **Owner login:** `admin@harvestfood.demo` with the password in the service's **Settings → Environment → ADMIN_PASSWORD**. Change that value and redeploy to change the password.
+4. **Public read-only login:** `demo@harvestfood.demo` / `demo1234` by default; change it with the `VIEWER_EMAIL` / `VIEWER_PASSWORD` environment variables.
+5. **Updates:** after pushing to GitHub, use **Manual Deploy → Deploy latest commit** on the service.
 
 Free-tier notes: the service sleeps after ~15 minutes idle (first visit then takes ~1 minute), and Render's free database expires after 30 days unless upgraded.
 
@@ -48,7 +60,7 @@ cd frontend
 npm install && cp .env.example .env.local
 npm run dev                   # http://localhost:3001 · API docs :8001/docs
 ```
-Demo admin: `admin@harvestfood.demo` / `Admin1234!` — **change immediately**. Customers log in by mobile OTP (demo code shown while DEBUG=true). Coupons `WELCOME10`, `FREEDEL`.
+Local demo admin (your own machine only): `admin@harvestfood.demo` / `Admin1234!`. Customers log in by mobile OTP (demo code shown while DEBUG=true). Coupons `WELCOME10`, `FREEDEL`.
 
 ## Business rules (working)
 Flat many-to-many collections · sizes as sibling products with Select Size chips · combos single SKU · vendor filter actually works · 12/page all, 16/page collection · cart reservation + gift tiers (free shipping ৳2,500, free mustard oil ৳3,000, oil+chilli ৳3,500 auto-added) · checkout **modal**, guest, 64 districts, Inside Dhaka ৳70 / Outside ৳130, free ≥৳2,500 · COD + bKash · **5% prepaid discount actually applied** · বাংলা checkout toggle · wishlist drawer · blog/careers/corporate/lab reports.
