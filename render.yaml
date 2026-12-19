@@ -1,0 +1,29 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo.
+databases:
+  - name: harvest-food-db
+    plan: free
+    databaseName: harvest_food
+    user: harvest_food
+
+services:
+  - type: web
+    name: harvest-food
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: harvest-food-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@harvestfood.demo
+      - key: ADMIN_PASSWORD
+        generateValue: true   # read it under the service's Environment tab
+      - key: DEBUG
+        value: "true"          # demo mode: shows the OTP code on screen so visitors can log in without SMS
+      - key: CORS_ORIGINS
+        value: http://localhost:3001

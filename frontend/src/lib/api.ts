@@ -1,4 +1,6 @@
-export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api";
+const PUBLIC_API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api";
+// On the server a relative URL can't be fetched, so use INTERNAL_API_URL (the backend in the same container) there.
+export const API = typeof window === "undefined" ? (process.env.INTERNAL_API_URL || PUBLIC_API) : PUBLIC_API;
 
 export type Product = {
   id?: number | string; slug: string; title: string;

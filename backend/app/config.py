@@ -10,6 +10,10 @@ def _load_dotenv():
             break
 _load_dotenv()
 DATABASE_URL=os.getenv("DATABASE_URL","sqlite:///./harvest_food.db")
+if DATABASE_URL.startswith("postgres://"): DATABASE_URL="postgresql+psycopg://"+DATABASE_URL[len("postgres://"):]
+elif DATABASE_URL.startswith("postgresql://"): DATABASE_URL="postgresql+psycopg://"+DATABASE_URL[len("postgresql://"):]
+ADMIN_EMAIL=os.getenv("ADMIN_EMAIL","admin@harvestfood.demo")
+ADMIN_PASSWORD=os.getenv("ADMIN_PASSWORD","Admin1234!")
 DEBUG=os.getenv("DEBUG","true").lower() in ("1","true","yes")
 JWT_SECRET=os.getenv("JWT_SECRET","demo-change-me-in-production")
 JWT_EXPIRE_DAYS=int(os.getenv("JWT_EXPIRE_DAYS","30"))

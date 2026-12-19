@@ -3,7 +3,7 @@ import { CATEGORIES } from "@/data/fallback";
 export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001";
-  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api";
+  const api = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api";
   const paths = ["", "/collections", "/blogs/news", ...CATEGORIES.map((c) => `/collections/${c.slug}`),
     ...["about-us","corporate-deal","career","contact","lab-test-report","terms-conditions","return-refund-policy"].map((p) => `/pages/${p}`)];
   try {

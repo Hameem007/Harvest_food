@@ -3,7 +3,7 @@ All copy original/demo. Orders/leads/customers (except demo admin) cleared for a
 import re, random
 from datetime import datetime, timezone, timedelta
 from .database import Base, engine, SessionLocal
-from . import models as m
+from . import models as m, config
 from .data import COLLECTIONS, BRANDS, CATALOG
 from .settings_service import seed_settings
 from .security import hash_password
@@ -60,7 +60,7 @@ def main():
         p.reviews_count=len(rs); p.rating=round(sum(rs)/len(rs),1)
     db.add_all([m.Coupon(code="WELCOME10",kind="percent",value=10,description="10% off your first order"),
                 m.Coupon(code="FREEDEL",kind="free_shipping",value=0,description="Free delivery")])
-    db.add(m.Customer(email="admin@harvestfood.demo",name="Demo Admin",role="admin",password_hash=hash_password("Admin1234!")))
+    db.add(m.Customer(email=config.ADMIN_EMAIL,name="Admin",role="admin",password_hash=hash_password(config.ADMIN_PASSWORD)))
     C=lambda kind,slug,title,body="",data=None,i=0: db.add(m.Content(kind=kind,slug=slug,title=title,body=body,data=data or {},sort_order=i))
     heroes=[("Winter gur, straight from the trees","Khejurer Gur","khejurer-gur"),("Honey we can trace to the hive","Natural Honey","honey"),("Spices ground in small batches","Spices","spices"),("Free shipping over ৳2,500","Shop all","all")]
     for i,(t,cta,slug) in enumerate(heroes): C("hero",f"hero-{i+1}",t,"From field to your table, packed honestly in Dhaka.",{"subtitle":"From field to your table, packed honestly in Dhaka.","cta":cta,"href":f"/collections/{slug}","image":f"hero/{i+1}.jpg","hue":130+i*18},i)

@@ -23,6 +23,15 @@ The brand, copy and artwork are original demo content; replace them with your ow
 
 **Stack: Next.js 15.5 App Router + TypeScript + Tailwind 4 frontend · Python FastAPI + SQLAlchemy 2 backend · SQLite locally / PostgreSQL via `DATABASE_URL` — real deployable code.**
 
+## Deploy on Render (free)
+The repo includes a Render Blueprint (`render.yaml` + `Dockerfile`): one web service that runs the storefront and API together, plus a free PostgreSQL database.
+
+1. On [Render](https://render.com), choose **New → Blueprint** and pick this repository.
+2. Click **Apply**. The first build takes about 5–10 minutes; the database seeds itself with the demo catalogue on first start only.
+3. Admin login: `admin@harvestfood.demo`, with the password Render generated under the service's **Environment → ADMIN_PASSWORD**.
+
+Free-tier notes: the service sleeps after ~15 minutes idle (first visit then takes ~1 minute), and Render's free database expires after 30 days unless upgraded.
+
 ## Run — Windows one click
 Double-click **`start.bat`** (checks Python 3.11+ / Node 20+, first run installs, copies env, seeds, starts both servers, opens http://localhost:3001). **`stop.bat`** stops ports 3001/8001. Keep server windows open.
 
