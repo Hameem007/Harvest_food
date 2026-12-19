@@ -5,8 +5,21 @@ from . import config
 class Base(DeclarativeBase):
     pass
 
-kwargs = {"connect_args": {"check_same_thread": False}} if config.DATABASE_URL.startswith("sqlite") else {"pool_pre_ping": True}
+import re
+SCHEMA = config.DB_SCHEMA  # Postgres only: keep this app's tables in their own schema (safe on a shared database)
+if config.DATABASE_URL.startswith("sqlite"):
+    kwargs = {"connect_args": {"check_same_thread": False}}
+elif SCHEMA:
+    assert re.fullmatch(r"[a-z_][a-z0-9_]*", SCHEMA), "DB_SCHEMA must be a simple lowercase identifier"
+    kwargs = {"pool_pre_ping": True, "connect_args": {"options": f"-csearch_path={SCHEMA}"}}
+else:
+    kwargs = {"pool_pre_ping": True}
 engine = create_engine(config.DATABASE_URL, **kwargs)
+
+if SCHEMA and not config.DATABASE_URL.startswith("sqlite"):
+    from sqlalchemy import text
+    with engine.begin() as conn:
+        conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{SCHEMA}"'))
 
 if config.DATABASE_URL.startswith("sqlite"):
     from sqlalchemy import event

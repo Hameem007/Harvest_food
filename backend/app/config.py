@@ -12,6 +12,7 @@ _load_dotenv()
 DATABASE_URL=os.getenv("DATABASE_URL","sqlite:///./harvest_food.db")
 if DATABASE_URL.startswith("postgres://"): DATABASE_URL="postgresql+psycopg://"+DATABASE_URL[len("postgres://"):]
 elif DATABASE_URL.startswith("postgresql://"): DATABASE_URL="postgresql+psycopg://"+DATABASE_URL[len("postgresql://"):]
+DB_SCHEMA=os.getenv("DB_SCHEMA","").strip().lower()
 ADMIN_EMAIL=os.getenv("ADMIN_EMAIL","admin@harvestfood.demo")
 ADMIN_PASSWORD=os.getenv("ADMIN_PASSWORD","Admin1234!")
 DEBUG=os.getenv("DEBUG","true").lower() in ("1","true","yes")
