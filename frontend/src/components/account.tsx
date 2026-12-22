@@ -11,7 +11,8 @@ export function AccountShell({ children, title }: any) {
   const [checked, setChecked] = useState(false);
   useEffect(() => { setChecked(true); document.title = `${title} – Harvest Food Service`; }, [title]);
   const guestWishlist = path === "/account/wishlist";
-  if (checked && !localStorage.getItem("harvest_token") && !guestWishlist) return (
+  if (!checked) return <div className="wrap py-16"><div className="card h-72 animate-pulse" /></div>;
+  if (!localStorage.getItem("harvest_token") && !guestWishlist) return (
     <div className="max-w-md mx-auto px-4 py-24 text-center">
       <span className="w-16 h-16 mx-auto rounded-full bg-forest text-sun grid place-items-center"><Icon d={I.user} size={30} /></span>
       <h1 className="text-3xl font-extrabold text-forest mt-4">Log in with your mobile</h1>
@@ -34,7 +35,7 @@ export function AccountShell({ children, title }: any) {
             </Link>
           ))}
           <Link href="/pages/track-your-shipment" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-white/80 hover:bg-white/10"><Icon d={I.search} size={17} />Track a parcel</Link>
-          {s.user && <button onClick={() => { localStorage.removeItem("harvest_token"); s.setUser(null); router.push("/"); }}
+          {s.user && <button onClick={() => { s.signOut(); router.push("/"); }}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-white/60 hover:bg-white/10"><Icon d={I.x} size={17} />Log out</button>}
         </nav>
       </aside>
@@ -80,7 +81,7 @@ export function Dashboard() {
     <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
         {[[orders.length, "Orders", "/account/orders"], [s.wishlist.length, "Wishlist items", "/account/wishlist"],
-          [addresses.length, "Saved addresses", "/account/addresses"], [tk(orders.reduce((a, o) => a + (o.total || 0), 0)), "Lifetime total", "/account/orders"]].map(([n, l, href]: any) => (
+          [addresses.length, "Saved addresses", "/account/addresses"], [tk(orders.filter((o) => !/cancelled|returned/.test(o.status)).reduce((a, o) => a + (o.total || 0), 0)), "Lifetime total", "/account/orders"]].map(([n, l, href]: any) => (
           <Link key={l} href={href} className="card p-6 hover:shadow-lg transition"><p className="text-3xl font-extrabold text-forest">{n}</p><p className="text-sm text-gray-400 font-bold mt-1">{l}</p></Link>
         ))}
       </div>
@@ -107,7 +108,7 @@ export function Addresses() {
         {list.map((a) => (
           <article key={a.id} className="card p-6 flex gap-4">
             <span className="w-11 h-11 rounded-2xl bg-cta/10 text-cta grid place-items-center shrink-0"><Icon d={I.pin} size={20} /></span>
-            <div className="flex-1"><p className="font-extrabold text-forest">{a.label || "Address"}{a.is_default && <span className="text-[10px] bg-cta/10 text-cta px-2 py-0.5 rounded-full ml-2">DEFAULT</span>}</p>
+            <div className="flex-1"><p className="font-extrabold text-forest">{a.label || "Address"}</p>
               <p className="text-sm text-gray-500 mt-1">{a.name}{a.phone ? ` · ${a.phone}` : ""}<br />{a.address}, {a.district}</p></div>
             <button aria-label="Delete" className="text-gray-300 hover:text-danger h-fit"
               onClick={async () => { await api(`/me/addresses/${a.id}`, { method: "DELETE" }); load(); say("Address removed"); }}><Icon d={I.trash} size={17} /></button>
@@ -116,7 +117,7 @@ export function Addresses() {
       </div>
       <form className="bg-white rounded-[24px] p-7" onSubmit={async (e) => {
         e.preventDefault(); const r = await apiResult("/me/addresses", { method: "POST", body: JSON.stringify(f) });
-        r.ok ? (load(), say("Address saved"), setF({ label: "Home", district: "Dhaka" })) : setErr(typeof r.error === "string" ? r.error : "Could not save.");
+        r.ok ? (load(), setErr(""), say("Address saved"), setF({ label: "Home", district: "Dhaka" })) : setErr(typeof r.error === "string" ? r.error : "Could not save.");
       }}>
         <h3 className="font-extrabold text-forest mb-4">Add an address</h3>
         <div className="space-y-3.5">
@@ -126,7 +127,6 @@ export function Addresses() {
           <select value={f.district} onChange={(e) => setF({ ...f, district: e.target.value })} className="input !py-3">
             {DISTRICTS.map((d) => <option key={d.name}>{d.name}</option>)}
           </select>
-          <label className="flex gap-2.5 text-sm font-semibold text-gray-600"><input type="checkbox" className="accent-[#149A4A] w-4.5 h-4.5" onChange={(e) => setF({ ...f, is_default: e.target.checked })} /> Make this my default address</label>
         </div>
         {err && <p className="text-danger text-sm font-semibold mt-3">{err}</p>}
         <button className="btn w-full bg-cta text-white py-3.5 mt-5">Save address</button>
@@ -139,12 +139,8 @@ export function WishlistPage() {
   const s = useStore();
   useEffect(() => {
     const items = new URLSearchParams(location.search).get("items");
-    if (items && !s.wishlist.length) Promise.all(items.split(",").slice(0, 12).map((x) => api(`/products/${x}`)))
-      .then((ps) => ps.filter(Boolean).forEach((p: any) => !s.isWished(p.slug) && s.toggleWish(p)));
-    if (localStorage.getItem("harvest_token")) api("/me/wishlist").then((d) => {
-      const l = Array.isArray(d) ? d : d?.items || d?.products || [];
-      l.forEach((p: any) => p?.slug && !s.wishlist.some((w) => w.slug === p.slug) && s.toggleWish(p));
-    });
+    if (items) Promise.all(items.split(",").slice(0, 12).map((x) => api(`/products/${encodeURIComponent(x)}`)))
+      .then((ps) => s.addWishes(ps.filter(Boolean)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!s.wishlist.length) return <div className="bg-white rounded-[24px] p-12 text-center">
@@ -171,8 +167,8 @@ export function Profile() {
   return (
     <form className="bg-white rounded-[24px] p-7 max-w-xl" onSubmit={async (e) => {
       e.preventDefault();
-      const r = await apiResult("/me", { method: "PATCH", body: JSON.stringify({ name: f.name, email: f.email || undefined, district: f.district || undefined }) });
-      r.ok ? (s.setUser({ ...s.user, ...f }), s.say("Profile saved")) : setErr(typeof r.error === "string" ? r.error : "Could not save.");
+      const r = await apiResult("/me", { method: "PATCH", body: JSON.stringify({ name: f.name, email: f.email || "" }) });
+      r.ok ? (s.setUser(r.data), setF(r.data), setErr(""), s.say("Profile saved")) : setErr(typeof r.error === "string" ? r.error : "Could not save.");
     }}>
       <label className="block"><span className="text-sm font-bold text-forest">Mobile (your login)</span>
         <input value={f.phone || s.user?.phone || ""} disabled className="input mt-1.5 !py-3 bg-cream text-gray-400" /></label>
@@ -180,9 +176,6 @@ export function Profile() {
         <label key={k} className="block mt-4"><span className="text-sm font-bold text-forest">{l}</span>
           <input value={f[k] || ""} className="input mt-1.5 !py-3" onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
       ))}
-      <label className="block mt-4"><span className="text-sm font-bold text-forest">Home district</span>
-        <select value={f.district || "Dhaka"} onChange={(e) => setF({ ...f, district: e.target.value })} className="input mt-1.5 !py-3">
-          {DISTRICTS.map((d) => <option key={d.name}>{d.name}</option>)}</select></label>
       {err && <p className="text-danger text-sm font-semibold mt-3">{err}</p>}
       <button className="btn w-full bg-cta text-white py-3.5 mt-6">Save profile</button>
       <p className="text-xs text-gray-400 mt-4">Login is by one-time SMS code — there is no password to change or leak.</p>

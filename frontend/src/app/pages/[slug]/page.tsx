@@ -335,12 +335,13 @@ function LabReports() {
 }
 
 function Track() {
+  const { user } = useStore();
   const [f, setF] = useState({ order_number: "", phone: "" });
   const [order, setOrder] = useState<any>(null); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => {
     const u = new URLSearchParams(location.search);
-    if (u.get("order")) setF({ order_number: u.get("order") || "", phone: u.get("phone") || "" });
-  }, []);
+    if (u.get("order")) setF((x) => ({ order_number: x.order_number || u.get("order") || "", phone: x.phone || u.get("phone") || user?.phone || "" }));
+  }, [user?.phone]);
   const submit = async (e: any) => {
     e.preventDefault(); setBusy(true); setErr(""); setOrder(null);
     const r = await apiResult(`/orders/track?order_number=${encodeURIComponent(f.order_number.trim())}&phone=${encodeURIComponent(f.phone.trim())}`);
@@ -358,7 +359,7 @@ function Track() {
         <p className="text-gray-500 mt-2 text-sm">Your order number is on the confirmation screen and SMS.</p>
       </div>
       <form onSubmit={submit} className="bg-white rounded-[24px] p-7 grid sm:grid-cols-[1fr_1fr_auto] gap-3">
-        <input required value={f.order_number} onChange={(e) => setF({ ...f, order_number: e.target.value })} placeholder="Order number (e.g. HV-1001)" className="input !py-3.5" />
+        <input required value={f.order_number} onChange={(e) => setF({ ...f, order_number: e.target.value })} placeholder="Order number (e.g. HF-261222-AB12CD)" className="input !py-3.5" />
         <input required value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="Mobile number" className="input !py-3.5" inputMode="tel" />
         <button disabled={busy} className="btn bg-cta text-white px-8 py-3.5">{busy ? "Looking…" : "Track"}</button>
       </form>

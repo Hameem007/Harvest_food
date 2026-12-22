@@ -60,7 +60,7 @@ export async function api<T = any>(path: string, opts: RequestInit = {}): Promis
 }
 
 /** Like api() but surfaces backend error messages for forms. */
-export async function apiResult(path: string, opts: RequestInit = {}): Promise<{ ok: boolean; data: any; error?: string }> {
+export async function apiResult(path: string, opts: RequestInit = {}): Promise<{ ok: boolean; status: number; data: any; error?: string }> {
   try {
     const token = typeof window !== "undefined" ? localStorage.getItem("harvest_token") : null;
     const r = await fetch(`${API}${path}`, {
@@ -68,9 +68,9 @@ export async function apiResult(path: string, opts: RequestInit = {}): Promise<{
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) },
     });
     const data = cleanData(await r.json().catch(() => ({})));
-    if (!r.ok) return { ok: false, data, error: data?.detail?.[0]?.msg || data?.detail || data?.error || `Request failed (${r.status})` };
-    return { ok: true, data };
-  } catch { return { ok: false, data: {}, error: "Cannot reach the store server. Please start the backend and try again." }; }
+    if (!r.ok) return { ok: false, status: r.status, data, error: data?.detail?.[0]?.msg || data?.detail || data?.error || `Request failed (${r.status})` };
+    return { ok: true, status: r.status, data };
+  } catch { return { ok: false, status: 0, data: {}, error: "Cannot reach the store server. Please start the backend and try again." }; }
 }
 
 export const tk = (n?: number | null) => `৳${Math.round(Number(n || 0)).toLocaleString("en-IN")}`;

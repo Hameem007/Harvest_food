@@ -13,7 +13,7 @@ export default function Article({ params }: { params: Promise<{ slug: string }> 
   const [all, setAll] = useState<any[]>(FALLBACK_POSTS);
   const [email, setEmail] = useState(""); const [done, setDone] = useState(false);
   useEffect(() => {
-    api(`/blog/${slug}`).then((d) => { const v = d?.slug || d?.title ? d : FALLBACK_POSTS.find((x) => x.slug === slug) || null; setP(v); if (v) document.title = `${v.title} – Harvest Food Service`; });
+    apiResult(`/blog/${slug}`).then((r) => { const v = r.ok ? r.data : r.status === 404 ? null : FALLBACK_POSTS.find((x) => x.slug === slug) || null; setP(v); if (v) document.title = `${v.title} – Harvest Food Service`; });
     api("/blog").then((d) => { const l = Array.isArray(d) ? d : d?.posts || d?.items; if (l?.length) setAll(l); });
   }, [slug]);
   if (p === undefined) return <div className="max-w-3xl mx-auto px-4 py-14"><div className="card h-96 animate-pulse" /></div>;
@@ -61,7 +61,7 @@ export default function Article({ params }: { params: Promise<{ slug: string }> 
         <div className="bg-forest text-white rounded-[24px] p-8 mt-8 text-center">
           <h2 className="text-2xl font-extrabold">One letter a month, when the season turns</h2>
           {done ? <p className="text-sun font-bold mt-4">Subscribed — see you at the next harvest.</p> : (
-            <form className="flex gap-2 max-w-md mx-auto mt-5" onSubmit={async (e) => { e.preventDefault(); await apiResult("/newsletter", { method: "POST", body: JSON.stringify({ email }) }); setDone(true); }}>
+            <form className="flex gap-2 max-w-md mx-auto mt-5" onSubmit={async (e) => { e.preventDefault(); const r = await apiResult("/newsletter", { method: "POST", body: JSON.stringify({ email }) }); if (r.ok) setDone(true); }}>
               <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className="flex-1 min-w-0 bg-white/10 border border-white/20 rounded-full px-5 py-3 text-sm outline-none placeholder:text-white/40" />
               <button className="btn bg-sun text-pine px-6 !rounded-full text-sm">Join</button>
             </form>)}

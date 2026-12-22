@@ -14,6 +14,7 @@ export async function adminApi(path: string, opts: RequestInit = {}) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${localStorage.getItem("harvest_admin_token") || ""}`, ...(opts.headers || {}) } });
     const data = await r.json().catch(() => ({}));
+    if (r.status === 401) { localStorage.removeItem("harvest_admin_token"); localStorage.removeItem("harvest_admin_role"); location.assign("/admin"); }
     return { ok: r.ok, status: r.status, data,
       error: r.ok ? "" : data?.detail?.[0]?.msg || (typeof data?.detail === "string" ? data.detail : "") || data?.error || `Request failed (${r.status})` };
   } catch { return { ok: false, status: 0, data: {}, error: "Backend unreachable — start it on :8001 and reload." }; }
@@ -93,14 +94,14 @@ export function Dashboard() {
 }
 
 const TEMPLATES: any = {
-  products: { slug: "", title: "", category_slug: "spices", brand: "Harvest", vendor: "Harvest", price: 0, compare_at_price: null, sku: "", stock: 0, size_label: "500g", group_key: "", image: "", hue: 90, is_new: false, tags: [], short_description: "", description: "", benefits: [], specs: {} },
+  products: { slug: "", title: "", category_slug: "spices", brand: "Harvest", vendor: "Harvest", price: 0, compare_at_price: null, sku: "", stock: 0, size_label: "500g", group_key: "", image: "", hue: 90, is_new: false, active: true, tags: [], short_description: "", description: "", benefits: [], specs: {} },
   collections: { slug: "", name: "", description: "", banner: "", in_nav: true, hue: 90 },
-  brands: { slug: "", name: "", tagline: "", hue: 90 },
-  coupons: { code: "", percent: 10, amount: 0, min_subtotal: 0, active: true },
+  brands: { slug: "", name: "", description: "", logo: "", hue: 90 },
+  coupons: { code: "", kind: "percent", value: 10, min_subtotal: 0, description: "", active: true },
   pages: { slug: "", title: "", body: "" },
   blog: { slug: "", title: "", tag: "", tags: [], author: "Harvest team", excerpt: "", body: "", image: "", hue: 90 },
   jobs: { slug: "", title: "", department: "", location: "Dhaka", type: "Full-time", description: "", requirements: [], active: true },
-  reviews: { name: "", rating: 5, title: "", body: "", approved: true },
+  reviews: { product_slug: "", name: "", rating: 5, title: "", body: "", approved: true },
 };
 const ORDER_STATUSES = ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled", "returned"];
 
@@ -114,12 +115,14 @@ export function SectionTable({ section }: { section: string }) {
   });
   useEffect(() => { setRows(undefined); load(); /* eslint-disable-next-line */ }, [section]);
   if (rows === undefined) return <div className="card h-64 animate-pulse" />;
+  const leads = section === "leads" || section === "corporate";
   const list = rows.filter((r: any) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
-  const preferred = ["order_number", "title", "name", "code", "slug", "category", "brand", "price", "stock", "total", "status", "payment_status", "phone", "mobile", "email", "district", "rating", "count", "active", "created_at"];
-  const cols = preferred.filter((c) => rows.some((r: any) => r[c] !== undefined)).slice(0, 7);
+  const preferred = ["order_number", "product", "title", "name", "code", "kind", "value", "details", "slug", "category", "brand", "price", "stock", "total", "status", "payment_status", "phone", "mobile", "email", "district", "rating", "approved", "min_subtotal", "active", "created_at"];
+  const cols = preferred.filter((c) => c === "details" ? leads : c === "slug" && section === "products" ? false : c === "kind" ? leads || section === "coupons" : rows.some((r: any) => r[c] !== undefined)).slice(0, 7);
   const idOf = (r: any) => r.id ?? r.slug ?? r.order_number ?? r.code;
   const cell = (r: any, c: string) => {
     const v = c === "category" ? r.category?.name || r.category_slug : r[c];
+    if (c === "details") return <span className="whitespace-normal">{Object.entries(r.data || {}).filter(([, x]) => x).map(([k, x]) => `${k.replace(/_/g, " ")}: ${x}`).join(" · ") || "—"}</span>;
     if (v == null || v === "") return "—";
     if (["price", "total"].includes(c)) return tk(v);
     if (c === "created_at") return new Date(v).toLocaleDateString();
@@ -170,9 +173,11 @@ export function SectionTable({ section }: { section: string }) {
 
 function Editor({ section, row, idOf, close, saved }: any) {
   const [f, setF] = useState<any>(() => ({ ...row }));
-  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const keys = Object.keys(f).filter((k) => !["__new", "created_at", "updated_at", "siblings", "fbt", "related", "reviews", "lines", "timeline", "save_amount", "in_stock", "collections"].includes(k));
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [bad, setBad] = useState<string[]>([]);
+  const nums = Object.keys(row).filter((k) => typeof row[k] === "number" || k === "compare_at_price");
+  const keys = Object.keys(f).filter((k) => !["__new", "created_at", "updated_at", "data", "payment", "items", "customer_id", "product_id", "product", ...(section === "coupons" ? [] : ["kind"]), "siblings", "fbt", "related", "reviews", "lines", "timeline", "save_amount", "in_stock", "collections"].includes(k));
   const save = async () => {
+    if (bad.length) return setErr(`${bad.join(", ")} must be valid JSON`);
     setBusy(true); setErr("");
     const body: any = { ...f }; delete body.__new;
     if (body.category && typeof body.category === "object") { body.category_slug = body.category_slug || body.category.slug; delete body.category; }
@@ -198,12 +203,15 @@ function Editor({ section, row, idOf, close, saved }: any) {
                   ? <span className="flex items-center gap-2.5 mt-1.5"><input type="checkbox" checked={v} className="w-5 h-5 accent-[#149A4A]" onChange={(e) => setF({ ...f, [k]: e.target.checked })} /><span className="text-sm text-gray-500">{v ? "On" : "Off"}</span></span>
                   : v && typeof v === "object"
                   ? <textarea rows={3} className="input mt-1.5 font-mono !text-xs" defaultValue={JSON.stringify(v, null, 1)}
-                      onBlur={(e) => { try { setF({ ...f, [k]: JSON.parse(e.target.value) }); setErr(""); } catch { setErr(`${k} must be valid JSON`); } }} />
+                      onBlur={(e) => { try { const j = JSON.parse(e.target.value); setF((s: any) => ({ ...s, [k]: j })); setBad((b) => b.filter((x) => x !== k)); setErr(""); } catch { setBad((b) => [...new Set([...b, k])]); setErr(`${k} must be valid JSON`); } }} />
+                  : (section === "orders" && k === "status") || k === "kind"
+                  ? <select value={v ?? ""} className="input mt-1.5 !py-2.5" onChange={(e) => setF({ ...f, [k]: e.target.value })}>
+                      {(k === "kind" ? ["percent", "fixed", "free_shipping"] : ORDER_STATUSES).map((x) => <option key={x} value={x}>{x.replace(/_/g, " ")}</option>)}</select>
                   : /description|body|message|excerpt|note|address/.test(k)
                   ? <textarea rows={4} value={v ?? ""} className="input mt-1.5" onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-                  : <input value={v ?? ""} type={typeof v === "number" ? "number" : "text"} disabled={k === "id" || k === "order_number"}
+                  : <input value={v ?? ""} type={nums.includes(k) ? "number" : "text"} step="any" disabled={k === "id" || k === "order_number"}
                       className="input mt-1.5 !py-2.5 disabled:bg-mist disabled:text-gray-400"
-                      onChange={(e) => setF({ ...f, [k]: typeof v === "number" ? (e.target.value === "" ? null : +e.target.value) : e.target.value })} />}
+                      onChange={(e) => setF({ ...f, [k]: nums.includes(k) ? (e.target.value === "" ? null : +e.target.value) : e.target.value })} />}
                 {k === "image" && <span className="text-[11px] text-gray-400">Your own photo URL (1000×1000). Blank = generated pack art.</span>}
               </label>
             );

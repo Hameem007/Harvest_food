@@ -42,7 +42,9 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
   }, []);
   useEffect(() => {
     setP(undefined); setImg(0); setQty(1); setPicked([]);
-    api(`/products/${slug}`).then((d) => { const v = d?.slug ? d : localDetail(slug); setP(v); if (v) document.title = `${v.title} – Harvest Food Service`; });
+    let live = true;
+    apiResult(`/products/${slug}`).then((r) => { if (!live) return; const v = r.ok ? r.data : r.status === 404 ? null : localDetail(slug); setP(v); if (v) document.title = `${v.title} – Harvest Food Service`; });
+    return () => { live = false; };
   }, [slug]);
 
   if (p === undefined) return <div className="wrap py-10 grid md:grid-cols-2 gap-10"><div className="card aspect-square animate-pulse" /><div className="card animate-pulse" /></div>;
@@ -176,7 +178,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
 
           {/* qty + orange Add + green Buy, side by side above the fold */}
           <div className="flex flex-wrap items-stretch gap-2.5 mt-4">
-            <Stepper qty={qty} disabled={out} set={(q: number) => setQty(Math.max(1, q))} />
+            <Stepper qty={qty} disabled={out} set={(q: number) => setQty(Math.max(1, Math.min(q, p.stock ?? q)))} />
             <button disabled={out} onClick={() => addAll()}
               className="btn flex-1 min-w-[150px] h-[54px] orange-grad text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_20px_#f9731633] hover:brightness-105">
               {!out && <Icon d={I.cart} size={18} />}{out ? "Out of Stock" : "Add to Cart"}</button>
@@ -331,7 +333,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
                 {p.compare_at_price > p.price && <span className="text-gray-400 line-through ml-2">{tk(p.compare_at_price)}</span>}
                 {save > 0 && <span className="text-save font-bold ml-2 text-xs">SAVE {tk(save)}</span>}</p>
             </div>
-            <Stepper small qty={qty} disabled={out} set={(q: number) => setQty(Math.max(1, q))} />
+            <Stepper small qty={qty} disabled={out} set={(q: number) => setQty(Math.max(1, Math.min(q, p.stock ?? q)))} />
             <button disabled={out} onClick={() => addAll(true)} className="btn bg-forest text-white h-11 px-7 text-sm font-bold flex items-center gap-1.5">
               <Icon d={I.bolt} size={15} fill /> Buy Now</button>
             <button disabled={out} onClick={() => addAll()} className="btn orange-grad text-white h-11 px-7 text-sm font-bold flex items-center gap-2">

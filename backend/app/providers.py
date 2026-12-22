@@ -18,7 +18,7 @@ class ProviderNotConfigured(Exception):
 def send_otp(cfg: dict, phone: str, code: str) -> dict:
     provider = cfg.get("otp.provider", "demo")
     minutes = cfg.get("otp.expiry_minutes", 5)
-    text = (cfg.get("otp.template") or "Your code is {code}").format(code=code, minutes=minutes)
+    text = (cfg.get("otp.template") or "Your code is {code}").replace("{code}", str(code)).replace("{minutes}", str(minutes))
     if provider == "demo":
         log.info("OTP demo: would send to %s", phone)  # code only returned in DEBUG by the router
         return {"sent": True, "provider": "demo"}

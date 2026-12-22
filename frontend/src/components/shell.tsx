@@ -8,8 +8,8 @@ import { useStore } from "@/context/store";
 import { I, Icon, Logo, ProductImage } from "./ui";
 import { AuthModal, CartDrawer, CheckoutModal, WishlistDrawer } from "./drawers";
 
-const NAV = [{ slug: "", name: "Home", href: "/" },
-  ...CATEGORIES.filter((c) => c.in_nav).map((c) => ({ ...c, href: `/collections/${c.slug}` }))];
+const navOf = (cols: any[]) => [{ slug: "", name: "Home", href: "/" },
+  ...cols.filter((c) => c.in_nav).map((c) => ({ ...c, href: `/collections/${c.slug}` }))];
 
 function SearchBox() {
   const [q, setQ] = useState(""); const [open, setOpen] = useState(false);
@@ -65,6 +65,8 @@ function SearchBox() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const s = useStore(); const path = usePathname();
   const [msg, setMsg] = useState(0); const [drawer, setDrawer] = useState(false);
+  const [cols, setCols] = useState<any[]>(CATEGORIES); const NAV = navOf(cols);
+  useEffect(() => { api("/collections").then((c) => { if (Array.isArray(c)) setCols(c); }); }, []);
   const [chat, setChat] = useState(false); const [popup, setPopup] = useState(false);
   const msgs: string[] = [...new Set([
     "প্রিপেইড অর্ডারে ৫% ছাড় — 5% off prepaid orders · Free shipping over ৳2,500",
@@ -75,8 +77,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { const id = setInterval(() => setMsg((m) => m + 1), 4200); return () => clearInterval(id); }, []);
   useEffect(() => {
     if (document.cookie.includes("harvest_popup=1") || s.settings.popup?.enabled === false) return;
-    const id = setTimeout(() => setPopup(true), 6000); return () => clearTimeout(id);
-  }, [s.settings.popup?.enabled]);
+    if (path?.startsWith("/admin")) return;
+    const id = setTimeout(() => setPopup(true), (Number(s.settings.popup?.delay_seconds) || 6) * 1000); return () => clearTimeout(id);
+  }, [s.settings.popup?.enabled, s.settings.popup?.delay_seconds, path?.startsWith("/admin")]);
   const closePopup = () => { document.cookie = "harvest_popup=1; max-age=604800; path=/"; setPopup(false); };
   const store = s.settings.store || {};
   const wa = `https://wa.me/${String(store.whatsapp || STORE.whatsapp).replace(/\D/g, "")}`;
@@ -135,7 +138,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="min-h-[60vh] pb-16 lg:pb-0">{children}</main>
-      <Footer store={store} wa={wa} />
+      <Footer store={store} wa={wa} cols={cols} />
 
       {/* Mobile drawer */}
       {drawer && (
@@ -154,14 +157,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <span className="relative"><Icon d={I.cart} size={23} />
           {s.count > 0 && <b className="absolute -top-2.5 -right-3 bg-save text-[10px] min-w-5 h-5 px-1 rounded-full grid place-items-center">{s.count}</b>}</span>
       </button>
-      <div className="fixed z-40 right-3 lg:right-4 bottom-[150px] lg:bottom-6 flex flex-col items-end gap-3">
+      {s.settings.chat?.enabled !== false && <div className="fixed z-40 right-3 lg:right-4 bottom-[150px] lg:bottom-6 flex flex-col items-end gap-3">
         {chat && <ChatPanel wa={wa} store={store} close={() => setChat(false)} />}
         <div className="flex items-center gap-2">
           <button onClick={() => setChat(!chat)} className={`${path?.startsWith("/products/") ? "hidden" : "hidden lg:inline-flex"} h-11 px-5 bg-chat text-white rounded-full items-center shadow-2xl font-semibold text-sm hover:brightness-110`}>Chat with us</button>
           <button onClick={() => setChat(!chat)} aria-label="Chat with us" className="w-12 h-12 lg:w-14 lg:h-14 bg-chat text-white rounded-full grid place-items-center shadow-2xl hover:scale-105 transition">
             <Icon d={chat ? I.x : I.chat} size={22} /></button>
         </div>
-      </div>
+      </div>}
 
       {/* Mobile bottom bar */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#eee2c8] grid grid-cols-5 text-[10px] font-bold text-forest">
@@ -207,7 +210,7 @@ function ChatPanel({ wa, store, close }: any) {
       </div>
       <div className="px-3 pb-3 grid grid-cols-2 gap-2">
         <a href={wa} target="_blank" rel="noreferrer" className="btn bg-cta text-white text-center py-2.5 text-sm">WhatsApp</a>
-        <a href={`tel:${store.hotline || ""}`} className="btn border-2 border-forest text-forest text-center py-2 text-sm">Call us</a>
+        <a href={`tel:${store.phone || store.hotline || STORE.hotline}`} className="btn border-2 border-forest text-forest text-center py-2 text-sm">Call us</a>
       </div>
     </div>
   );
@@ -217,7 +220,8 @@ function LeadPopup({ data, close }: any) {
   const [phone, setPhone] = useState(""); const [done, setDone] = useState(false); const [err, setErr] = useState("");
   const submit = async () => {
     if (!/^(\+?88)?01[3-9]\d{8}$/.test(phone.replace(/[\s-]/g, ""))) { setErr("Enter a valid Bangladeshi mobile number."); return; }
-    await apiResult("/leads", { method: "POST", body: JSON.stringify({ phone, source: "popup" }) });
+    const r = await apiResult("/leads", { method: "POST", body: JSON.stringify({ phone, source: "popup" }) });
+    if (!r.ok) { setErr("Could not save that. Please try again."); return; }
     setDone(true);
   };
   return (
@@ -227,7 +231,7 @@ function LeadPopup({ data, close }: any) {
         <button onClick={close} className="absolute top-4 right-4 w-9 h-9 bg-white rounded-full grid place-items-center"><Icon d={I.x} size={17} /></button>
         <div className="w-16 h-16 mx-auto rounded-full bg-sun grid place-items-center text-pine"><Icon d={I.leaf} size={30} /></div>
         <h2 className="text-2xl font-extrabold text-forest mt-4">{data?.title || "Get 10% off your first order"}</h2>
-        <p className="text-gray-600 text-sm mt-2">{data?.text || "Leave your mobile number and we will send a welcome code."}</p>
+        <p className="text-gray-600 text-sm mt-2">{data?.body || "Leave your mobile number and we will send a welcome code."}</p>
         {done ? (
           <div className="mt-6"><p className="bg-white border-2 border-dashed border-cta rounded-xl py-4 font-extrabold text-forest tracking-widest">{data?.coupon || "WELCOME10"}</p>
             <button onClick={close} className="btn bg-cta text-white w-full py-3 mt-4">Start shopping</button></div>
@@ -242,7 +246,7 @@ function LeadPopup({ data, close }: any) {
   );
 }
 
-function Footer({ store, wa }: any) {
+function Footer({ store, wa, cols }: any) {
   const [cookies, setCookies] = useState(false);
   const col = "space-y-2.5 text-sm text-white/78";
   const link = "block hover:text-sun transition";
@@ -263,12 +267,12 @@ function Footer({ store, wa }: any) {
           <ul className="text-sm text-white/85 mt-5 space-y-2.5">
             <li className="flex gap-2.5"><span className="text-sun shrink-0 mt-0.5"><Icon d={I.pin} size={16} /></span>{store.address || STORE.address}</li>
             <li className="flex gap-2.5"><span className="text-sun shrink-0"><Icon d={I.phone} size={16} /></span><a href={`tel:${hotline}`} className="hover:text-sun font-semibold">{hotline}</a><span className="text-white/50">10 AM – 9 PM</span></li>
-            <li className="flex gap-2.5"><span className="text-sun shrink-0"><Icon d={I.chat} size={16} /></span><a href={wa} target="_blank" rel="noreferrer" className="hover:text-sun">WhatsApp · {STORE.whatsapp}</a></li>
+            <li className="flex gap-2.5"><span className="text-sun shrink-0"><Icon d={I.chat} size={16} /></span><a href={wa} target="_blank" rel="noreferrer" className="hover:text-sun">WhatsApp · {store.whatsapp || STORE.whatsapp}</a></li>
             <li className="pl-[26px]"><a href={`mailto:${store.email || STORE.email}`} className="hover:text-sun">{store.email || STORE.email}</a></li>
           </ul>
         </div>
         <div><h3 className={h3}>Shop</h3><div className={col}>
-          {CATEGORIES.filter((c) => c.in_nav).slice(0, 7).map((c) => <Link key={c.slug} className={link} href={`/collections/${c.slug}`}>{c.name}</Link>)}
+          {cols.filter((c: any) => c.in_nav).slice(0, 7).map((c: any) => <Link key={c.slug} className={link} href={`/collections/${c.slug}`}>{c.name}</Link>)}
           <Link className={`${link} text-sun font-semibold`} href="/collections">All Products →</Link>
         </div></div>
         <div><h3 className={h3}>Company</h3><div className={col}>

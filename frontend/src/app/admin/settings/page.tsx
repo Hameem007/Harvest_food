@@ -79,7 +79,7 @@ export default function Settings() {
       <label key={r.key} className="block">{label}
         <input value={v ?? ""} type={secret ? "password" : r.type === "number" ? "number" : "text"} autoComplete="off"
           placeholder={secret ? "Leave *** to keep the saved value" : undefined} className="input mt-1.5 !py-2.5"
-          onChange={(e) => set(r.key, r.type === "number" ? (e.target.value === "" ? 0 : +e.target.value) : e.target.value)} />{help}
+          onChange={(e) => set(r.key, r.type === "number" ? (e.target.value === "" ? "" : +e.target.value) : e.target.value)} />{help}
       </label>
     );
   };

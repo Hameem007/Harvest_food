@@ -9,7 +9,7 @@ export default function Confirmation({ params }: { params: Promise<{ n: string }
   const [o, setO] = useState<any>(null);
   useEffect(() => {
     document.title = `Order ${n} confirmed – Harvest Food Service`;
-    try { setO(JSON.parse(sessionStorage.getItem("harvest_last_order") || "null")); } catch {}
+    try { const last = JSON.parse(sessionStorage.getItem("harvest_last_order") || "null"); setO(last?.order_number === n ? last : null); } catch {}
   }, [n]);
   return (
     <div className="max-w-2xl mx-auto px-4 py-14">

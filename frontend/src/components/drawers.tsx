@@ -56,7 +56,7 @@ export function GiftProgress({ quote }: any) {
 
 export function CartDrawer() {
   const s = useStore(); const [quote, setQuote] = useState<any>(null);
-  useEffect(() => { if (s.cartOpen) fetchQuote(s.cart, { settings: s.settings }).then(setQuote); }, [s.cartOpen, s.cart, s.settings]);
+  useEffect(() => { if (!s.cartOpen) return; let live = true; fetchQuote(s.cart, { settings: s.settings }).then((q) => live && setQuote(q)); return () => { live = false; }; }, [s.cartOpen, s.cart, s.settings]);
   if (!s.cartOpen) return null;
   const suggested = (quote?.suggested?.length ? quote.suggested
     : FALLBACK_PRODUCTS.filter((p) => p.in_stock && !s.cart.some((l) => l.product.slug === p.slug)).slice(0, 3)).slice(0, 3);
@@ -196,9 +196,9 @@ export function WishlistDrawer() {
 }
 
 export function NotifyForm({ slug, done }: any) {
-  const [v, setV] = useState("");
+  const { say } = useStore(); const [v, setV] = useState("");
   return (
-    <form className="flex gap-1.5 mt-2" onSubmit={async (e) => { e.preventDefault(); await apiResult("/notify", { method: "POST", body: JSON.stringify({ slug, ...(v.includes("@") ? { email: v } : { phone: v }) }) }); done?.(); }}>
+    <form className="flex gap-1.5 mt-2" onSubmit={async (e) => { e.preventDefault(); await apiResult("/notify", { method: "POST", body: JSON.stringify({ slug, ...(v.includes("@") ? { email: v } : { phone: v }) }) }).then((r) => r.ok ? (setV(""), done?.()) : say("Could not save that. Please try again.")); }}>
       <input required value={v} onChange={(e) => setV(e.target.value)} placeholder="Mobile or email" className="input !py-2 !text-xs" />
       <button className="btn bg-save text-white px-3 text-xs shrink-0">Notify</button>
     </form>
@@ -219,25 +219,32 @@ export function CheckoutModal() {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [dq, setDq] = useState(""); const [dOpen, setDOpen] = useState(false);
   useEffect(() => { if (s.checkoutOpen) api("/districts").then((d) => Array.isArray(d) && d.length && setDistricts(d)); }, [s.checkoutOpen]);
   useEffect(() => {
-    if (s.checkoutOpen) fetchQuote(s.cart, { district: f.district, coupon: applied, payment, settings: s.settings }).then(setQuote);
+    if (!s.checkoutOpen) return; let live = true;
+    fetchQuote(s.cart, { district: f.district, coupon: applied, payment, settings: s.settings }).then((q) => live && setQuote(q));
+    return () => { live = false; };
   }, [s.checkoutOpen, s.cart, f.district, applied, payment, s.settings]);
+  const pay = s.settings.payments || {}; const bk = pay.bkash || {};
+  const codOn = pay.cod?.enabled !== false; const bkOn = bk.enabled !== false && bk.configured !== false; const onlineOn = !!(pay.online?.enabled && pay.online?.configured);
+  useEffect(() => {
+    const on = [codOn && "cod", bkOn && "bkash", onlineOn && "online"].filter(Boolean) as string[];
+    if (on.length && !on.includes(payment)) setPayment(on[0]);
+  }, [codOn, bkOn, onlineOn, payment]);
   if (!s.checkoutOpen) return null;
-  const bk = s.settings.payments?.bkash || {}; const online = s.settings.payments?.online;
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const submit = async () => {
     setErr("");
     if (!f.name.trim() || !f.address.trim()) return setErr("Please fill in your name and full address.");
     if (!/^(\+?88)?01[3-9]\d{8}$/.test(f.mobile.replace(/[\s-]/g, ""))) return setErr("Enter a valid Bangladeshi mobile number (01XXXXXXXXX).");
-    if (payment === "bkash" && bk.mode === "manual" && !f.trxid.trim()) return setErr("Enter the bKash TrxID after sending the payment.");
+    if (payment === "bkash" && bk.mode !== "api" && !f.trxid.trim()) return setErr("Enter the bKash TrxID after sending the payment.");
     setBusy(true);
     const r = await apiResult("/orders", { method: "POST", body: JSON.stringify({
       name: f.name, mobile: f.mobile, address: f.address, district: f.district, note: f.note || undefined,
       items: s.cart.map((l) => ({ slug: l.product.slug, qty: l.qty })), payment_method: payment,
-      bkash_trxid: f.trxid || undefined, coupon: applied || undefined }) });
+      bkash_trxid: payment === "bkash" ? f.trxid.trim() : undefined, coupon: applied || undefined }) });
     setBusy(false);
     if (!r.ok) return setErr(typeof r.error === "string" ? r.error : "Order could not be placed.");
     sessionStorage.setItem("harvest_last_order", JSON.stringify({ ...r.data, name: f.name, mobile: f.mobile, district: f.district, payment }));
-    s.clearCart(); s.setCheckoutOpen(false);
+    s.clearCart(); s.setCheckoutOpen(false); setApplied(""); setCoupon(""); setF((x) => ({ ...x, note: "", trxid: "" }));
     router.push(`/order-confirmation/${r.data.order_number}`);
   };
   const row = (l: any, v: any, cls = "") => <p className={`flex justify-between text-sm ${cls}`}><span className="text-gray-500">{l}</span><b className="text-forest">{v}</b></p>;
@@ -279,24 +286,24 @@ export function CheckoutModal() {
 
               <div className="space-y-2.5 pt-2">
                 <p className="text-sm font-extrabold text-forest">Payment</p>
-                {s.settings.payments?.cod !== false && (
+                {codOn && (
                   <label className={`flex gap-3 items-start bg-white rounded-2xl p-4 border-2 cursor-pointer ${payment === "cod" ? "border-cta" : "border-transparent"}`}>
                     <input type="radio" checked={payment === "cod"} onChange={() => setPayment("cod")} className="mt-1 accent-[#149A4A]" />
                     <span><b className="text-forest text-sm">{t.cod}</b><span className="block text-xs text-gray-500 mt-0.5">Pay in cash when your parcel arrives.</span></span>
                   </label>)}
-                {bk.enabled !== false && (
+                {bkOn && (
                   <label className={`block bg-white rounded-2xl p-4 border-2 cursor-pointer ${payment === "bkash" ? "border-[#E2136E]" : "border-transparent"}`}>
                     <span className="flex gap-3 items-start">
                       <input type="radio" checked={payment === "bkash"} onChange={() => setPayment("bkash")} className="mt-1 accent-[#E2136E]" />
                       <span className="flex-1"><b className="text-forest text-sm">{t.bkash}</b>
                         <span className="ml-2 bg-cta/10 text-cta text-[11px] font-extrabold px-2 py-0.5 rounded-full">−{s.settings.prepaid_discount_percent ?? 5}% prepaid</span>
-                        <span className="block text-xs text-gray-500 mt-0.5">{bk.mode === "manual" ? `Send money to ${bk.merchant_number || "our bKash number"}, then enter the TrxID.` : "You will be redirected to bKash to complete the full prepayment."}</span></span>
+                        <span className="block text-xs text-gray-500 mt-0.5">{bk.mode !== "api" ? `Send money to ${bk.merchant_number || "our bKash number"}, then enter the TrxID.` : "You will be redirected to bKash to complete the full prepayment."}</span></span>
                       <b className="text-[#E2136E] italic">bKash</b>
                     </span>
-                    {payment === "bkash" && bk.mode === "manual" && (
+                    {payment === "bkash" && bk.mode !== "api" && (
                       <input value={f.trxid} onChange={set("trxid")} placeholder={t.trxid} className="input mt-3" />)}
                   </label>)}
-                {online?.enabled && (
+                {onlineOn && (
                   <label className={`flex gap-3 items-start bg-white rounded-2xl p-4 border-2 cursor-pointer ${payment === "online" ? "border-cta" : "border-transparent"}`}>
                     <input type="radio" checked={payment === "online"} onChange={() => setPayment("online")} className="mt-1 accent-[#149A4A]" />
                     <span><b className="text-forest text-sm">Card / online payment</b><span className="block text-xs text-gray-500 mt-0.5">Prepaid discount applies.</span></span>
@@ -322,8 +329,8 @@ export function CheckoutModal() {
                 <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder={t.coupon} className="input" />
                 <button disabled={!coupon.trim()} onClick={() => setApplied(coupon.trim())} className="btn bg-forest text-white px-5 shrink-0">{t.apply}</button>
               </div>
-              {applied && <p className={`text-xs font-bold ${quote?.coupon_discount ? "text-cta" : "text-danger"}`}>
-                {quote?.coupon_discount ? `✓ ${applied} applied` : `${applied} is not a valid code`}</p>}
+              {applied && quote && <p className={`text-xs font-bold ${quote.coupon_valid ? "text-cta" : "text-danger"}`}>
+                {quote.coupon_valid ? `✓ ${applied} applied` : quote.coupon_message || `${applied} is not a valid code`}</p>}
               <div className="space-y-2 border-t border-dashed border-[#e2d5b8] pt-4">
                 {row(t.subtotal, tk(quote?.subtotal))}
                 {row(`${t.shipping} · ${quote?.shipping_zone === "inside_dhaka" ? t.inside : t.outside}`,
@@ -354,6 +361,7 @@ export function AuthModal() {
   const [name, setName] = useState(""); const [demo, setDemo] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   if (!s.authOpen) return null;
   const digits = phone.replace(/\D/g, "").replace(/^88/, "").replace(/^0/, "");
+  const len = Number(s.settings.auth?.otp_length) || 6;
   const valid = /^1[3-9]\d{8}$/.test(digits);
   const full = `+88${digits.startsWith("0") ? digits : "0" + digits}`;
   const close = () => { s.setAuthOpen(false); setStep(1); setErr(""); setCode(""); };
@@ -369,7 +377,7 @@ export function AuthModal() {
     const r = await apiResult("/auth/otp/verify", { method: "POST", body: JSON.stringify({ phone: full, code, name: name || undefined }) });
     setBusy(false);
     if (!r.ok) return setErr(typeof r.error === "string" ? r.error : "That code did not match.");
-    localStorage.setItem("harvest_token", r.data.token); s.setUser(r.data.customer || { phone: full, name });
+    s.signIn(r.data.token, r.data.customer || { phone: full, name });
     close(); s.say("Welcome to Harvest"); router.push("/account");
   };
   return (
@@ -387,20 +395,20 @@ export function AuthModal() {
               <label className="text-sm font-bold text-forest">Mobile Number</label>
               <div className="flex mt-1.5 border border-[#ddd3bf] rounded-[10px] overflow-hidden focus-within:border-cta">
                 <span className="bg-cream px-4 grid place-items-center font-extrabold text-forest text-sm">+88</span>
-                <input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, "").slice(0, 11))} placeholder="1XXXXXXXXX"
+                <input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").replace(/^880?(?=1\d)/, "0").slice(0, 11))} placeholder="1XXXXXXXXX"
                   inputMode="tel" className="flex-1 px-3 py-3.5 outline-none font-semibold tracking-wider" onKeyDown={(e) => e.key === "Enter" && valid && request()} />
               </div>
-              <p className="text-xs text-gray-400 mt-2">We will SMS you a 6-digit code. New here? The same code creates your account.</p>
+              <p className="text-xs text-gray-400 mt-2">We will SMS you a {len}-digit code. New here? The same code creates your account.</p>
               {err && <p className="text-danger text-sm mt-3 font-semibold">{err}</p>}
               <button disabled={!valid || busy} onClick={request} className="btn w-full bg-cta text-white py-4 mt-5 !rounded-xl">{busy ? "Sending…" : "Send OTP Code"}</button>
             </>) : (<>
-              <p className="text-sm text-gray-600">Enter the 6-digit code sent to <b className="text-forest">{full}</b></p>
+              <p className="text-sm text-gray-600">Enter the {len}-digit code sent to <b className="text-forest">{full}</b></p>
               {demo && <p className="text-sm bg-sun/25 border border-sun rounded-xl px-4 py-3 mt-3 font-bold text-forest">Your verification code: <span className="tracking-[.3em]">{demo}</span></p>}
-              <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="• • • • • •"
+              <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, len))} placeholder={Array(len).fill("•").join(" ")} onKeyDown={(e) => e.key === "Enter" && code.length === len && verify()}
                 inputMode="numeric" className="input mt-4 text-center !text-2xl !py-3.5 font-extrabold tracking-[.35em]" />
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name (optional, first time)" className="input mt-3" />
               {err && <p className="text-danger text-sm mt-3 font-semibold">{err}</p>}
-              <button disabled={code.length !== 6 || busy} onClick={verify} className="btn w-full bg-cta text-white py-4 mt-5 !rounded-xl">{busy ? "Verifying…" : "Verify & log in"}</button>
+              <button disabled={code.length !== len || busy} onClick={verify} className="btn w-full bg-cta text-white py-4 mt-5 !rounded-xl">{busy ? "Verifying…" : "Verify & log in"}</button>
               <div className="flex justify-between mt-3 text-xs font-bold">
                 <button onClick={() => setStep(1)} className="text-gray-500">← Change number</button>
                 <button onClick={request} className="text-cta">Resend code</button>

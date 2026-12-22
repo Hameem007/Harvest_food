@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { api, tk } from "@/lib/api";
+import { apiResult, tk, api } from "@/lib/api";
 import { CATEGORIES, FALLBACK_PRODUCTS } from "@/data/fallback";
 import { Empty, I, Icon, ProductCard } from "./ui";
 import { bannerSrc, categorySrc } from "@/lib/images";
@@ -46,7 +46,7 @@ export function Listing({ mode, slug, query = "" }: { mode: "all" | "collection"
   const [collections, setCollections] = useState<any[]>([]);
   const [grid, setGrid] = useState(4);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     const u = new URLSearchParams(location.search);
@@ -59,6 +59,7 @@ export function Listing({ mode, slug, query = "" }: { mode: "all" | "collection"
 
   useEffect(() => {
     if (!params) return;
+    let live = true;
     const u = new URLSearchParams();
     Object.entries(params).forEach(([k, v]: any) => v && u.set(k, v));
     if (mode === "search") u.set("q", query);
@@ -66,8 +67,10 @@ export function Listing({ mode, slug, query = "" }: { mode: "all" | "collection"
     setLoading(true);
     const apiParams = new URLSearchParams(u); apiParams.set("per_page", String(per));
     const path = mode === "search" ? `/search?${apiParams}` : `/collections/${mode === "all" ? "all" : slug}?${apiParams}`;
-    api(path).then((d) => {
-      if (d?.products) setData(d);
+    apiResult(path).then(({ ok, status, data: d }) => {
+      if (!live) return;   // a newer filter or page was picked meanwhile
+      if (ok && d?.products) setData(d);
+      else if (status === 404) setMissing(true);
       else {
         const pool = mode === "search"
           ? FALLBACK_PRODUCTS.filter((p) => (p.title + " " + p.category.name + " " + p.brand + " " + (p.tags || []).join(" ")).toLowerCase().includes(query.toLowerCase()))
@@ -77,6 +80,7 @@ export function Listing({ mode, slug, query = "" }: { mode: "all" | "collection"
       }
       setLoading(false);
     });
+    return () => { live = false; };
   }, [params, mode, slug, query, per]);
 
   const set = (patch: any) => setParams((p: any) => ({ ...p, page: "1", ...patch }));
@@ -85,6 +89,9 @@ export function Listing({ mode, slug, query = "" }: { mode: "all" | "collection"
   const facets = data?.facets || {};
   const selectedVendors = useMemo(() => (params?.vendor ? params.vendor.split(",") : []), [params]);
   const activeCount = params ? [params.vendor, params.price_min, params.price_max, params.availability, params.tag].filter(Boolean).length : 0;
+  if (missing) return <div className="max-w-3xl mx-auto px-4 py-24 text-center">
+    <h1 className="text-3xl font-extrabold text-forest">Collection not found</h1>
+    <Link href="/collections" className="btn inline-block bg-cta text-white px-7 py-3 mt-6">See all products</Link></div>;
   if (!params) return <div className="wrap py-16 text-gray-400">Loading…</div>;
   const from = data?.total ? (data.page - 1) * (data.per_page || per) + 1 : 0;
   const to = Math.min(data?.total || 0, (data?.page || 1) * (data?.per_page || per));
